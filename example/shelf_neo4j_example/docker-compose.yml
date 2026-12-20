@@ -1,0 +1,22 @@
+# Bolt and the browser are published on 7688/7475 (not the default
+# 7687/7474) so this container can live next to a Neo4j of your own.
+services:
+  neo4j:
+    image: neo4j:5
+    container_name: anaki_neo4j
+    restart: unless-stopped
+    environment:
+      NEO4J_AUTH: neo4j/anaki12345
+    ports:
+      - '7688:7687'
+      - '7475:7474'
+    healthcheck:
+      test: ['CMD', 'cypher-shell', '-u', 'neo4j', '-p', 'anaki12345', 'RETURN 1']
+      interval: 5s
+      timeout: 10s
+      retries: 20
+    volumes:
+      - neo4jdata:/data
+
+volumes:
+  neo4jdata:

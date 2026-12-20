@@ -17,6 +17,7 @@ cd dbtest && docker compose up -d
 | SQLite   | —     | `anaki_test.db` (neste diretório) |
 | MongoDB  | 27018 | anaki_dev | anaki / anaki123       |
 | Redis    | 6380  | —         | sem auth               |
+| Neo4j    | 7689  | neo4j     | neo4j / anaki12345     |
 
 As conexões pg/mysql/mssql estão registradas em `.cockpit/databases.json`.
 O sqlite é auto-detectado pelo Cockpit.

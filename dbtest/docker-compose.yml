@@ -89,6 +89,31 @@ services:
     entrypoint: ["sh", "-c", "redis-cli -h redis < /init/seed.redis"]
     restart: "no"
 
+  neo4j:
+    image: neo4j:5
+    container_name: anaki-dbtest-neo4j
+    environment:
+      NEO4J_AUTH: neo4j/anaki12345
+    ports:
+      - "7689:7687"
+      - "7476:7474"
+    healthcheck:
+      test: ["CMD", "cypher-shell", "-u", "neo4j", "-p", "anaki12345", "RETURN 1"]
+      interval: 5s
+      timeout: 10s
+      retries: 20
+
+  neo4j-init:
+    image: neo4j:5
+    container_name: anaki-dbtest-neo4j-init
+    depends_on:
+      neo4j:
+        condition: service_healthy
+    volumes:
+      - ./init/neo4j:/init
+    entrypoint: ["cypher-shell", "-a", "bolt://neo4j:7687", "-u", "neo4j", "-p", "anaki12345", "-f", "/init/seed.cypher"]
+    restart: "no"
+
   mssql-init:
     image: mcr.microsoft.com/mssql/server:2022-latest
     container_name: anaki-mssql-init

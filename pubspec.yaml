@@ -8,12 +8,14 @@ workspace:
   - packages/anaki_mssql
   - packages/anaki_redis
   - packages/anaki_mongodb
+  - packages/anaki_neo4j
   - example/shelf_sqlite_example
   - example/shelf_postgres_example
   - example/shelf_mysql_example
   - example/shelf_mssql_example
   - example/shelf_redis_example
   - example/shelf_mongodb_example
+  - example/shelf_neo4j_example
   - example/vaden_anaki_example
 
 environment:

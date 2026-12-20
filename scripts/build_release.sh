@@ -26,7 +26,7 @@ YELLOW='\033[1;33m'
 BLUE='\033[0;34m'
 NC='\033[0m'
 
-DRIVERS="sqlite postgres mysql mssql redis mongodb"
+DRIVERS="sqlite postgres mysql mssql redis mongodb neo4j"
 PLATFORMS="darwin-arm64 darwin-x64 linux-x64 linux-arm64 windows-x64"
 
 print_header() {

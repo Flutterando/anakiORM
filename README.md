@@ -24,6 +24,7 @@ A Dapper-style database toolkit for Dart — SQL-first, simple mapping, native p
 | [`anaki_mssql`](packages/anaki_mssql/) | SQL Server | ✅ Ready |
 | [`anaki_redis`](packages/anaki_redis/) | Redis (key-value client) | ✅ Ready |
 | [`anaki_mongodb`](packages/anaki_mongodb/) | MongoDB (document client) | ✅ Ready |
+| [`anaki_neo4j`](packages/anaki_neo4j/) | Neo4j (graph client) | ✅ Ready |
 | `anaki_oracle` | Oracle | 🔜 Deferred |
 
 ## Get Started

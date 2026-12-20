@@ -15,6 +15,9 @@ mssql = ["dep:tiberius", "tiberius/chrono", "tiberius/rust_decimal", "dep:tokio-
 oracle = ["dep:sibyl"]
 redis = ["dep:redis"]
 mongodb = ["dep:mongodb", "dep:futures-util"]
+# "tokio/time": the connector bounds the driver's connect retries with its own
+# timeout; never rely on neo4rs enabling it transitively.
+neo4j = ["dep:neo4rs", "dep:chrono", "dep:base64", "tokio/time"]
 # Diagnostic build only (never published): SDAM/DNS tracing to a file.
 # Build: build_native.sh mongodb won't include this — use
 #   cargo build --release --features mongodb,mongo-trace
@@ -55,6 +58,17 @@ redis = { version = "0.32", features = ["tokio-comp", "connection-manager"], opt
 mongodb = { version = "3", features = ["socks5-proxy"], optional = true }
 futures-util = { version = "0.3", optional = true }
 tracing-subscriber = { version = "0.3", features = ["env-filter"], optional = true }
+
+# neo4j (Bolt 4.4 over tokio + rustls/ring: pure Rust, zigbuild-safe).
+# Pinned to an exact release candidate on purpose: 0.8.x only speaks Bolt
+# 4.0/4.1 and exposes neither column names nor write counters. "unstable-v1"
+# is what turns on the result summary (counters). Bump deliberately.
+neo4rs = { version = "=0.9.0-rc.12", features = ["unstable-v1"], optional = true }
+base64 = { version = "0.22", optional = true }
+
+[dev-dependencies]
+# Test-only: the neo4j outage test forwards TCP through tokio::io.
+tokio = { version = "1", features = ["io-util"] }
 
 [profile.release]
 lto = true

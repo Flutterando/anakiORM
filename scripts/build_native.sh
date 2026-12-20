@@ -37,7 +37,7 @@ SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
 ROOT_DIR="$(cd "$SCRIPT_DIR/.." && pwd)"
 CRATE_DIR="$ROOT_DIR/rust"
 
-DRIVERS="sqlite postgres mysql mssql redis mongodb"
+DRIVERS="sqlite postgres mysql mssql redis mongodb neo4j"
 
 # Targets for pub.dev distribution
 ALL_TARGETS="aarch64-apple-darwin x86_64-apple-darwin x86_64-unknown-linux-gnu aarch64-unknown-linux-gnu x86_64-pc-windows-gnu"

@@ -18,6 +18,8 @@ mod mssql;
 mod redis;
 #[cfg(feature = "mongodb")]
 mod mongo;
+#[cfg(feature = "neo4j")]
+mod neo4j;
 // #[cfg(feature = "oracle")]
 // mod oracle;
 
@@ -147,6 +149,12 @@ async fn create_connector(config_json: &str) -> Result<Box<dyn DatabaseConnector
     #[cfg(feature = "mongodb")]
     {
         let conn = mongo::MongoConnector::open(config_json).await?;
+        return Ok(Box::new(conn));
+    }
+
+    #[cfg(feature = "neo4j")]
+    {
+        let conn = neo4j::Neo4jConnector::open(config_json).await?;
         return Ok(Box::new(conn));
     }
 

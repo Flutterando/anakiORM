@@ -16,6 +16,7 @@ Each driver is a separate Dart package that implements the `AnakiDriver` interfa
 | `anaki_mssql` | SQL Server | `mssql` | ✅ Ready |
 | `anaki_redis` | Redis (key-value) | —¹ | ✅ Ready |
 | `anaki_mongodb` | MongoDB (documents) | —¹ | ✅ Ready |
+| `anaki_neo4j` | Neo4j (graph) | -¹ | ✅ Ready |
 | `anaki_oracle` | Oracle | — | 🔜 Deferred |
 
 ¹ Non-SQL clients: they do not implement `AnakiDriver` and are not used through `AnakiDb` — see section 6.5.
@@ -351,7 +352,7 @@ The Oracle driver is planned but deferred due to the complexity of Oracle Instan
 
 ---
 
-## 6.5 Non-SQL Clients (Redis & MongoDB)
+## 6.5 Non-SQL Clients (Redis, MongoDB & Neo4j)
 
 Redis and MongoDB reuse the same native Rust connector infrastructure (10 FFI
 functions, JSON wire, per-driver dylib) but are **not SQL databases**, so they
@@ -393,6 +394,48 @@ Notes:
 - Integration environments live in `example/shelf_redis_example/` (redis:7 with
   `requirepass`) and `example/shelf_mongodb_example/` (mongo:7 single-node
   replica set — the compose healthcheck runs `rs.initiate`).
+
+### Neo4j
+
+`anaki_neo4j` follows the same rule (dedicated facade, no `AnakiDriver`, no
+`SqlDialect`), but it is the non-SQL client closest to the SQL ones: Cypher is
+a text language with named parameters, tabular results and real transactions.
+
+| | `anaki_neo4j` |
+|---|---|
+| Entry point | `AnakiNeo4j` (`query`, `queryFirst`, `scalar`, `execute`, `executeBatch`, `transaction`) |
+| Command wire | the Cypher text as is in the `sql` argument; `params` is a JSON **object** of named parameters |
+| Value wire | tagged objects for what JSON lacks: `{"$type":"node",...}`, `{"$type":"dateTime",...}` |
+| Transactions | ✓ explicit (`transaction()`); auto-commit implicit transactions otherwise |
+| `execute` result | total of the statement's counters (nodes/relationships created or deleted, properties set, ...) |
+| Reused from `anaki_orm` | exceptions, `PoolConfig`, `RowAdapter` |
+| Rust crate | neo4rs `=0.9.0-rc.12`, Bolt 4.4 (feature `neo4j`) |
+
+```dart
+final neo4j = AnakiNeo4j(
+  Neo4jDriver(host: 'localhost', username: 'neo4j', password: 'secret'),
+);
+await neo4j.open();
+await neo4j.execute(r'CREATE (:Person {name: $name})', {'name': 'Ana'});
+final rows = await neo4j.query(r'MATCH (p:Person {name: $name}) RETURN p', {'name': 'Ana'});
+final ana = rows.first['p'] as Neo4jNode;
+await neo4j.transaction((tx) async { /* commit on success, rollback on throw */ });
+```
+
+Notes:
+
+- Row keys come back in alphabetical order, not in `RETURN` order (the Rust
+  driver stores a record in a `HashMap`). Read columns by name.
+- Node and relationship ids are the integer ids; `elementId` needs Bolt 5,
+  which the Rust driver does not speak yet.
+- The Rust crate is pinned to an exact release candidate on purpose: the
+  stable 0.8 line only speaks Bolt 4.0/4.1 and exposes neither column names
+  nor write counters. Bump it deliberately and rerun the live tests in
+  `rust/src/neo4j.rs` (`ANAKI_NEO4J_TEST_URI=bolt://... cargo test --features neo4j`).
+- Tested against Neo4j 5.26 and 2026.11, single instance. Cluster routing
+  (`neo4j://`) is passed through but untested.
+- Integration environment: `example/shelf_neo4j_example/` (neo4j:5, Bolt
+  published on 7688).
 
 ---
 
