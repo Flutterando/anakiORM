@@ -22,3 +22,7 @@ Thumbs.db
 *.log
 .cockpit/worktrees/
 dbtest/*.db
+dbtest/*.lbug
+dbtest/*.lbug.wal
+dbtest/*.grafeo
+dbtest/*.grafeo.wal/

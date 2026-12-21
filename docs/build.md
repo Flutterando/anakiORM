@@ -124,6 +124,78 @@ This script:
 3. Verifies all binaries were generated
 4. Shows a summary with sizes
 
+### 2.4 Ladybug (embedded C++ engine)
+
+`ladybug` is the one driver that cargo-zigbuild cannot build. It links
+LadybugDB's prebuilt static library (`liblbug.a`, C++) and a vendored
+OpenSSL 3 (the series the engine is compiled against, which is why
+`openssl-sys` is held below 0.9.119 in `rust/Cargo.toml`), and:
+
+- zig's clang fails to compile the vendored OpenSSL for x86_64;
+- zig's linker refuses the engine archive on Linux, where it is built with
+  GCC against `libstdc++`;
+- the engine publishes no library for Windows GNU (MSVC only).
+
+So `build_native.sh ladybug` takes another route for each target:
+
+| Target | How | Needs |
+|--------|-----|-------|
+| macOS arm64, x64 | `cargo build` with the Apple toolchain, deployment target 13.3 | a Mac |
+| Linux x64, arm64 | `cargo build` inside a `quay.io/pypa/manylinux_2_28` container (GCC, glibc 2.28) | Docker |
+| Windows x64 | not built | a Windows MSVC builder, not set up yet |
+
+The script downloads the engine archive of the pinned version from the
+LadybugDB GitHub release and checks it against a SHA-256 written in the
+script before linking it. The container keeps its own Rust toolchain and
+target directory under `rust/target/manylinux/`, so only the first run is
+slow.
+
+The Linux libraries depend on `libstdc++.so.6` and `libgcc_s.so.1` at run
+time, on top of glibc. Both are part of the usual Debian, Ubuntu and Fedora
+images (including `debian:bookworm-slim`, used in the Docker AOT guide).
+
+To move to a new engine version, change it in three places that must agree:
+`lbug` in `rust/Cargo.toml`, `LBUG_VERSION` in `rust/.cargo/config.toml`
+(used by plain `cargo build`/`cargo test`), and `LADYBUG_ENGINE_VERSION` with
+its four digests in `scripts/build_native.sh`.
+
+### 2.5 Grafeo (embedded Rust engine, newer compiler)
+
+`grafeo` is pure Rust and takes the usual route: `cargo build` for the local
+target and cargo-zigbuild for the other four, Windows included. Two things
+set it apart.
+
+**The compiler.** The engine asks for a recent Rust (grafeo 0.6.4 needs
+1.100), newer than what the other drivers need. When the default toolchain is
+older, `build_native.sh grafeo` builds with another installed toolchain and
+leaves the default one alone: the one named in `GRAFEO_RUST_TOOLCHAIN`, or
+else the newest installed one that is new enough. To add one next to the
+default:
+
+```bash
+rustup toolchain install 1.100.1 --profile minimal
+rustup target add --toolchain 1.100.1 x86_64-apple-darwin \
+  x86_64-unknown-linux-gnu aarch64-unknown-linux-gnu x86_64-pc-windows-gnu
+```
+
+`./scripts/build_native.sh --check` says which toolchain the grafeo builds
+will use. Outside the script, name it yourself:
+`cargo +1.100.1 test --features grafeo`. The other features keep building
+with the default toolchain: cargo only checks the compiler version of the
+crates it actually compiles.
+
+**The aarch64 Linux link.** Recent compilers (1.100 does, 1.94 does not)
+pass `-Wl,--fix-cortex-a53-843419` when they link for aarch64 Linux, and
+zig's linker refuses it. cargo-zigbuild drops the argument itself from 0.23
+on. So that the build does not depend on the installed version,
+`build_native.sh` links that target through `scripts/zigcc_filter.sh`, which
+removes the one argument and calls the linker cargo-zigbuild set up. It
+applies to every driver and changes nothing when the argument is absent.
+
+To move to a new engine version, change `grafeo` and `grafeo-common` in
+`rust/Cargo.toml` (they move together) and `GRAFEO_MIN_RUST` in
+`scripts/build_native.sh` to the `rust-version` the new release declares.
+
 ---
 
 ## 3. Available Drivers
@@ -134,6 +206,8 @@ This script:
 | `postgres` | `--features postgres` | sqlx |
 | `mysql` | `--features mysql` | sqlx |
 | `mssql` | `--features mssql` | tiberius |
+| `ladybug` | `--features ladybug` | lbug (see 2.4) |
+| `grafeo` | `--features grafeo` | grafeo (see 2.5) |
 
 ---
 

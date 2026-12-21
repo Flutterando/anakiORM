@@ -1,0 +1,9 @@
+# Engine version the `ladybug` feature links when the build fetches the
+# prebuilt engine archive on its own, i.e. a plain `cargo build` or
+# `cargo test --features ladybug` run from this directory. Without it the
+# engine's build script takes the latest release, which may not match the
+# pinned `lbug` crate. Keep it in step with `lbug` in Cargo.toml and with
+# LADYBUG_ENGINE_VERSION in scripts/build_native.sh (release builds go through
+# that script, which downloads the archive itself and checks its SHA-256).
+[env]
+LBUG_VERSION = "0.24.0"

@@ -35,12 +35,21 @@ SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
 ROOT_DIR="$(cd "$SCRIPT_DIR/.." && pwd)"
 
 # Packages in dependency order (anaki_orm first, then drivers)
-PACKAGES="anaki_orm anaki_sqlite anaki_postgres anaki_mysql anaki_mssql anaki_redis anaki_mongodb anaki_neo4j"
+PACKAGES="anaki_orm anaki_sqlite anaki_postgres anaki_mysql anaki_mssql anaki_redis anaki_mongodb anaki_neo4j anaki_ladybug anaki_grafeo"
 
 # Drivers that need native libs
-DRIVERS="anaki_sqlite anaki_postgres anaki_mysql anaki_mssql anaki_redis anaki_mongodb anaki_neo4j"
+DRIVERS="anaki_sqlite anaki_postgres anaki_mysql anaki_mssql anaki_redis anaki_mongodb anaki_neo4j anaki_ladybug anaki_grafeo"
 
 PLATFORMS="darwin-arm64 darwin-x64 linux-x64 linux-arm64 windows-x64"
+
+# Platforms a driver ships for. anaki_ladybug has no Windows build: see the
+# "Ladybug" notes in build_native.sh.
+driver_platforms() {
+  case "$1" in
+    anaki_ladybug) echo "darwin-arm64 darwin-x64 linux-x64 linux-arm64" ;;
+    *) echo "$PLATFORMS" ;;
+  esac
+}
 
 print_header() {
   printf "\n${BLUE}═══════════════════════════════════════════${NC}\n"
@@ -78,7 +87,7 @@ verify_native_libs() {
     native_dir="$ROOT_DIR/packages/$driver/native_libs"
     printf "\n${BLUE}$driver:${NC}\n"
     
-    for platform in $PLATFORMS; do
+    for platform in $(driver_platforms "$driver"); do
       case "$platform" in
         darwin-*) ext="dylib"; prefix="lib" ;;
         linux-*) ext="so"; prefix="lib" ;;

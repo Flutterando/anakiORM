@@ -20,6 +20,12 @@ mod redis;
 mod mongo;
 #[cfg(feature = "neo4j")]
 mod neo4j;
+#[cfg(feature = "ladybug")]
+mod ladybug;
+#[cfg(feature = "grafeo")]
+mod grafeo;
+#[cfg(any(feature = "ladybug", feature = "grafeo"))]
+mod cypher_script;
 // #[cfg(feature = "oracle")]
 // mod oracle;
 
@@ -155,6 +161,18 @@ async fn create_connector(config_json: &str) -> Result<Box<dyn DatabaseConnector
     #[cfg(feature = "neo4j")]
     {
         let conn = neo4j::Neo4jConnector::open(config_json).await?;
+        return Ok(Box::new(conn));
+    }
+
+    #[cfg(feature = "ladybug")]
+    {
+        let conn = ladybug::LadybugConnector::open(config_json).await?;
+        return Ok(Box::new(conn));
+    }
+
+    #[cfg(feature = "grafeo")]
+    {
+        let conn = grafeo::GrafeoConnector::open(config_json).await?;
         return Ok(Box::new(conn));
     }
 

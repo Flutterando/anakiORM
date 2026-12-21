@@ -25,6 +25,8 @@ A Dapper-style database toolkit for Dart — SQL-first, simple mapping, native p
 | [`anaki_redis`](packages/anaki_redis/) | Redis (key-value client) | ✅ Ready |
 | [`anaki_mongodb`](packages/anaki_mongodb/) | MongoDB (document client) | ✅ Ready |
 | [`anaki_neo4j`](packages/anaki_neo4j/) | Neo4j (graph client) | ✅ Ready |
+| [`anaki_ladybug`](packages/anaki_ladybug/) | LadybugDB (embedded graph client, macOS and Linux) | ✅ Ready |
+| [`anaki_grafeo`](packages/anaki_grafeo/) | Grafeo (embedded graph client) | ✅ Ready |
 | `anaki_oracle` | Oracle | 🔜 Deferred |
 
 ## Get Started

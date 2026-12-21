@@ -18,6 +18,13 @@ mongodb = ["dep:mongodb", "dep:futures-util"]
 # "tokio/time": the connector bounds the driver's connect retries with its own
 # timeout; never rely on neo4rs enabling it transitively.
 neo4j = ["dep:neo4rs", "dep:chrono", "dep:base64", "tokio/time"]
+# Embedded graph database (C++ engine). openssl-sys is vendored on purpose:
+# the engine's static archive needs OpenSSL 3 at link time and the dylib must
+# not depend on a system copy at run time.
+ladybug = ["dep:lbug", "dep:time", "dep:chrono", "dep:base64", "dep:openssl-sys"]
+# Embedded graph database written in Rust. Needs a newer compiler than the
+# other drivers: see the `grafeo` dependency below.
+grafeo = ["dep:grafeo", "dep:grafeo-common", "dep:chrono", "dep:base64"]
 # Diagnostic build only (never published): SDAM/DNS tracing to a file.
 # Build: build_native.sh mongodb won't include this — use
 #   cargo build --release --features mongodb,mongo-trace
@@ -65,6 +72,35 @@ tracing-subscriber = { version = "0.3", features = ["env-filter"], optional = tr
 # is what turns on the result summary (counters). Bump deliberately.
 neo4rs = { version = "=0.9.0-rc.12", features = ["unstable-v1"], optional = true }
 base64 = { version = "0.22", optional = true }
+
+# ladybug (LadybugDB, the community continuation of Kuzu). Pinned to an exact
+# version: the storage format follows the engine version, and the build links
+# the engine's prebuilt static archive of that same release (LBUG_VERSION in
+# .cargo/config.toml, LADYBUG_ENGINE_VERSION in scripts/build_native.sh).
+# cargo-zigbuild cannot build it; scripts/build_native.sh explains how each
+# target is built instead.
+lbug = { version = "=0.24.0", optional = true }
+time = { version = "0.3", optional = true }
+# Held below 0.9.119: from that release on the vendored source is OpenSSL 4,
+# and the engine archive is compiled against OpenSSL 3.
+openssl-sys = { version = ">=0.9.104, <0.9.119", features = ["vendored"], optional = true }
+
+# grafeo (embedded property graph, pure Rust: zigbuild-safe on every target).
+# Pinned to an exact version on purpose: the engine is at 0.x, so a new
+# release may change the database file format (version 3 in 0.6.4), and each
+# one asks for a recent compiler (0.6.4 needs Rust 1.100; when the default
+# toolchain is older, scripts/build_native.sh builds this driver with a
+# newer installed one). Bump deliberately.
+# The features are the engine's `lpg` profile (Cypher, the database file and
+# its write-ahead log) plus the rest of its default build (vector and text
+# indexes, change data capture, graph algorithms, parallel execution), so
+# this build does with a file what a default build of the engine does. Only
+# `arrow-export` is left out of that default; the RDF store is not part of it.
+grafeo = { version = "=0.6.4", default-features = false, features = ["lpg", "ai", "algos", "parallel"], optional = true }
+# The engine's value types (dates, times, the type of a result cell) are
+# not re-exported by `grafeo`: they come from the crate it is built on, held
+# at the same version.
+grafeo-common = { version = "=0.6.4", optional = true }
 
 [dev-dependencies]
 # Test-only: the neo4j outage test forwards TCP through tokio::io.

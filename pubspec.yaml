@@ -9,6 +9,8 @@ workspace:
   - packages/anaki_redis
   - packages/anaki_mongodb
   - packages/anaki_neo4j
+  - packages/anaki_ladybug
+  - packages/anaki_grafeo
   - example/shelf_sqlite_example
   - example/shelf_postgres_example
   - example/shelf_mysql_example

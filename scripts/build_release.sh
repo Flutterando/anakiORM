@@ -26,8 +26,17 @@ YELLOW='\033[1;33m'
 BLUE='\033[0;34m'
 NC='\033[0m'
 
-DRIVERS="sqlite postgres mysql mssql redis mongodb neo4j"
+DRIVERS="sqlite postgres mysql mssql redis mongodb neo4j ladybug grafeo"
 PLATFORMS="darwin-arm64 darwin-x64 linux-x64 linux-arm64 windows-x64"
+
+# Platforms a driver ships for. ladybug has no Windows build: see the
+# "Ladybug" notes in build_native.sh.
+driver_platforms() {
+  case "$1" in
+    ladybug) echo "darwin-arm64 darwin-x64 linux-x64 linux-arm64" ;;
+    *) echo "$PLATFORMS" ;;
+  esac
+}
 
 print_header() {
   printf "\n${BLUE}═══════════════════════════════════════════${NC}\n"
@@ -79,7 +88,7 @@ for driver in $DRIVERS; do
   native_dir="$ROOT_DIR/packages/anaki_$driver/native_libs"
   printf "\n${BLUE}anaki_$driver:${NC}\n"
   
-  for platform in $PLATFORMS; do
+  for platform in $(driver_platforms "$driver"); do
     case "$platform" in
       darwin-*) ext="dylib"; prefix="lib" ;;
       linux-*) ext="so"; prefix="lib" ;;

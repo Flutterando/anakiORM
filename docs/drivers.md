@@ -17,6 +17,8 @@ Each driver is a separate Dart package that implements the `AnakiDriver` interfa
 | `anaki_redis` | Redis (key-value) | —¹ | ✅ Ready |
 | `anaki_mongodb` | MongoDB (documents) | —¹ | ✅ Ready |
 | `anaki_neo4j` | Neo4j (graph) | -¹ | ✅ Ready |
+| `anaki_ladybug` | LadybugDB (embedded graph) | -¹ | ✅ Ready (macOS, Linux) |
+| `anaki_grafeo` | Grafeo (embedded graph) | -¹ | ✅ Ready |
 | `anaki_oracle` | Oracle | — | 🔜 Deferred |
 
 ¹ Non-SQL clients: they do not implement `AnakiDriver` and are not used through `AnakiDb` — see section 6.5.
@@ -352,7 +354,7 @@ The Oracle driver is planned but deferred due to the complexity of Oracle Instan
 
 ---
 
-## 6.5 Non-SQL Clients (Redis, MongoDB & Neo4j)
+## 6.5 Non-SQL Clients (Redis, MongoDB, Neo4j, LadybugDB & Grafeo)
 
 Redis and MongoDB reuse the same native Rust connector infrastructure (10 FFI
 functions, JSON wire, per-driver dylib) but are **not SQL databases**, so they
@@ -436,6 +438,123 @@ Notes:
   (`neo4j://`) is passed through but untested.
 - Integration environment: `example/shelf_neo4j_example/` (neo4j:5, Bolt
   published on 7688).
+
+### LadybugDB
+
+`anaki_ladybug` is the second Cypher client, for [LadybugDB](https://ladybugdb.com)
+(the community continuation of Kuzu). The difference from every other driver
+is where the database lives: the engine is **embedded**, linked into the
+driver's native library, and the graph is one local file. There is no server,
+no network and no pool.
+
+| | `anaki_ladybug` |
+|---|---|
+| Entry point | `AnakiLadybug` (`query`, `queryFirst`, `scalar`, `execute`, `executeBatch`, `transaction`) |
+| Opening | `LadybugDriver(path: ..., readOnly: ..., bufferPoolSize: ...)` or `LadybugDriver.memory()` |
+| Command wire | the Cypher text as is in the `sql` argument; `params` is a JSON **object** of named parameters. Without parameters the text may be a script of several statements |
+| Value wire | the same tagged objects as `anaki_neo4j` (`node`, `relationship`, `path`, `date`, `dateTime`, `duration`, `bytes`, `float`), plus `internalId` and `bigInt` |
+| Transactions | ✓ explicit (`transaction()`), schema statements included; auto-commit otherwise |
+| `execute` result | none: the engine reports no change count |
+| Reused from `anaki_orm` | exceptions, `RowAdapter` |
+| Rust crate | lbug `=0.24.0`, linking the engine's prebuilt static library (feature `ladybug`) |
+| Platforms | macOS 13.3+ and Linux glibc 2.28+, arm64 and x64. No Windows yet |
+
+```dart
+final graph = AnakiLadybug(LadybugDriver(path: 'social.lbug'));
+await graph.open();
+await graph.execute('CREATE NODE TABLE IF NOT EXISTS Person(name STRING PRIMARY KEY)');
+await graph.execute(r'CREATE (:Person {name: $name})', {'name': 'Ana'});
+final rows = await graph.query(r'MATCH (p:Person {name: $name}) RETURN p', {'name': 'Ana'});
+final ana = rows.first['p'] as LadybugNode;
+await graph.close();
+```
+
+Notes:
+
+- The schema comes first: `CREATE NODE TABLE` (with a `PRIMARY KEY`) and
+  `CREATE REL TABLE (FROM ... TO ...)` before any data. A node has exactly
+  one label, its table.
+- Node ids are the engine's internal id as text, `table:offset`. The engine
+  exposes no relationship id, so the connector builds a stable key
+  (`start>end:TYPE` plus a digest of the properties).
+- Row keys keep the order of the `RETURN` clause.
+- One process holds one open database, and one process at a time may open a
+  file for writing; any number may open it read-only. Calls are synchronous:
+  they block the calling isolate.
+- A statement that fails inside a transaction ends it. The engine rolls the
+  transaction back and would run whatever comes next in auto-commit mode, so
+  the connector refuses further statements until the transaction is rolled
+  back.
+- The engine version is pinned (crate, `rust/.cargo/config.toml` and
+  `scripts/build_native.sh` move together) because the file format follows
+  it. The build is different from the other drivers: see
+  [build.md](./build.md), section 2.4.
+- Tests need nothing running: `cargo test --features ladybug` in `rust/` and
+  `dart test packages/anaki_ladybug`. A seed for the Cockpit test
+  environment is in `dbtest/init/ladybug/seed.cypher`.
+
+### Grafeo
+
+`anaki_grafeo` is the third Cypher client, for
+[Grafeo](https://github.com/GrafeoDB/grafeo), an embedded property graph
+database written in Rust. Like LadybugDB the engine is linked into the
+driver's native library and the graph is one local file; like Neo4j it needs
+no schema, a node can carry several labels and ids are integers. Being pure
+Rust, it is built for every platform the network drivers are, Windows
+included.
+
+| | `anaki_grafeo` |
+|---|---|
+| Entry point | `AnakiGrafeo` (`query`, `queryFirst`, `scalar`, `execute`, `executeBatch`, `transaction`) |
+| Opening | `GrafeoDriver(path: ..., readOnly: ..., memoryLimit: ..., queryTimeout: ..., syncOnCommit: ...)` or `GrafeoDriver.memory()` |
+| Command wire | the Cypher text as is in the `sql` argument; `params` is a JSON **object** of named parameters. Without parameters the text may be a script of several statements |
+| Value wire | exactly the tagged objects of `anaki_neo4j` (`node`, `relationship`, `path`, `date`, `localTime`, `time`, `localDateTime`, `dateTime`, `duration`, `point`, `bytes`, `float`), with integer ids |
+| Transactions | ✓ explicit (`transaction()`), nestable; auto-commit otherwise |
+| `execute` result | the total of what changed (nodes and relationships created and deleted, properties set, labels added and removed) |
+| Reused from `anaki_orm` | exceptions, `RowAdapter` |
+| Rust crate | grafeo `=0.6.4`, pure Rust (feature `grafeo`) |
+| Platforms | macOS, Linux (glibc 2.30+) and Windows, like the network drivers |
+
+```dart
+final graph = AnakiGrafeo(GrafeoDriver(path: 'social.grafeo'));
+await graph.open();
+await graph.execute(r'CREATE (:Person {name: $name})', {'name': 'Ana'});
+final rows = await graph.query(r'MATCH (p:Person {name: $name}) RETURN p', {'name': 'Ana'});
+final ana = rows.first['p'] as GrafeoNode;
+await graph.close();
+```
+
+Notes:
+
+- No schema. `CREATE INDEX` and `CREATE CONSTRAINT` are optional;
+  `CALL db.labels()`, `CALL db.relationshipTypes()`, `CALL db.propertyKeys()`,
+  `SHOW INDEXES` and `SHOW CONSTRAINTS` say what a graph holds.
+- The engine hands nodes and relationships over as maps and tells them apart
+  by the type of the result column. The connector follows that type, at the
+  top of a column or inside a list or a map, so a map a query builds is never
+  mistaken for a node.
+- Row keys keep the order of the `RETURN` clause; properties, map keys and
+  labels come sorted by name.
+- One process holds one open database. Across processes a file has one
+  writer or several readers, never both: the engine locks the file and the
+  open that loses fails with `GRAFEO-S004`. Calls are synchronous: they block
+  the calling isolate.
+- A statement that fails inside a transaction undoes only itself and the
+  transaction goes on. A transaction begun inside another is a savepoint of
+  the outer one, which is what `executeBatch` uses inside `transaction()`.
+- The engine's Cypher takes one statement per call and has no `BEGIN` or
+  `COMMIT` statements. The connector splits scripts (the splitter is shared
+  with the Ladybug connector, `rust/src/cypher_script.rs`) and routes
+  `BEGIN`, `COMMIT` and `ROLLBACK` to the session.
+- Errors carry the engine's code in `details` (`GRAFEO-Q001`, `GRAFEO-T003`,
+  `GRAFEO-S004`...).
+- The engine version is pinned: it is at 0.x, and it needs Rust 1.100 or
+  newer, more than the other drivers. See [build.md](./build.md),
+  section 2.5.
+- Tests need nothing running: `cargo +1.100.1 test --features grafeo` in
+  `rust/` (plain `cargo test` when the default toolchain is new enough) and
+  `dart test packages/anaki_grafeo`. A seed for the Cockpit test environment
+  is in `dbtest/init/grafeo/seed.cypher`.
 
 ---
 
